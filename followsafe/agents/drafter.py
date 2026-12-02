@@ -7,6 +7,15 @@ PROMPT = """Write a short, warm follow-up message for a patient (literacy: {lit}
 Use the approved hospital wording below where it fits. You MUST include every medicine name,
 dose, frequency, duration, date and warning EXACTLY as given - do not round, convert or omit.
 Do not add medical advice that is not in the facts.
+For EVERY medicine, write one line that starts with its action word, then the name, dose, frequency
+and duration, like these lines:
+{verbs}
+Use these action words exactly (keep the English word even in Hindi,
+you may add the Hindi word after it in brackets).
+If the language is Hindi (hi), write the whole message in Hindi, including the approved wording,
+but keep medicine names, doses, frequencies, durations, dates and the action words exactly as given.
+For EVERY follow-up, write one line with its description and its due date exactly as given
+(e.g. "on 2026-12-09" or "in two weeks"). Never drop a follow-up, a date or a warning.
 APPROVED WORDING:
 {kb}
 FACTS (JSON):
@@ -29,9 +38,15 @@ def draft(facts: ExtractedFacts, language="en", literacy="basic") -> Draft:
     query = " ".join([m.name + " " + m.action for m in facts.medications] +
                      [f.description for f in facts.follow_ups] + [w.text for w in facts.warnings])
     kb = retriever().search(query, k=4)
+    # patient-education tips only when the patient's own medicines/tests are named in the tip's topic
+    qwords = set(query.lower().split())
+    kb = [d for d in kb if not d["id"].startswith("EDU") or qwords & set(d["topic"].lower().split()) - {"daily", "weight", "wound"}]
     if llm.available():
         try:
-            text = llm.generate_text(PROMPT.format(lit=literacy, lang=language,
+            verbs = "\n".join("- " + " ".join(x for x in [ACTION_WORD.get(m.action, "Take"), m.name, m.dose, m.frequency,
+                                                         ("for " + m.duration) if m.duration else None] if x)
+                              for m in facts.medications) or "- Start taking <name> <dose> <frequency>"
+            text = llm.generate_text(PROMPT.format(lit=literacy, lang=language, verbs=verbs,
                                                    kb="\n".join(d["text"] for d in kb),
                                                    facts=facts.model_dump_json(indent=1)))
             return Draft(patient_id=facts.patient_id, language=language, text=text, sources=[d["id"] for d in kb])

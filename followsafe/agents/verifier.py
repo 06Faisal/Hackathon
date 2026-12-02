@@ -7,8 +7,8 @@ from .extractor import is_injection
 
 DOSE = re.compile(r"\d+(?:\.\d+)?\s?(?:mg|mcg|g|units|ml)\b", re.I)
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-VERBS = {"start": ["start", "begin", "new"], "stop": ["stop", "discontinue"],
-         "increase": ["increase", "raise"], "decrease": ["reduce", "decrease", "lower"]}
+VERBS = {"start": ["start", "begin", "new", "शुरू"], "stop": ["stop", "discontinue", "बंद"],
+         "increase": ["increase", "raise", "बढ़ा"], "decrease": ["reduce", "decrease", "lower", "कम"]}
 norm = lambda s: re.sub(r"\s+", " ", s.lower()).strip()
 
 def verify(facts: ExtractedFacts, draft: Draft, note: str | None = None) -> VerifyResult:

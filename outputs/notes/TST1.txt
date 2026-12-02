@@ -1,0 +1,7 @@
+PROGRESS NOTE (de-identified)
+Patient ID: TST1  Specialty: Cardiology
+PLAN:
+1. Start Aspirin 75 mg once daily.
+2. Lipid profile blood test on 2027-01-10.
+3. Cardiology clinic follow-up on 2027-01-20.
+4. Return to ER immediately if chest pain.

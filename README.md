@@ -41,5 +41,3 @@ Other tools help write follow-up messages. **FollowSafe proves that no instructi
 | **Drafter** | Writes a clear, patient-friendly follow-up message using only the locked facts, guided by the hospital's own reference material. |
 | **Instruction Fidelity Lock** | Checks the draft against the locked facts one by one. If anything was dropped or a number, dose or date was changed, it blocks the draft and shows the original line. |
 | **Review Queue** | Collects every draft and pending action for staff, most urgent first, so they can approve, edit, reject or escalate. Edits are checked again, and every decision is recorded. |
-
-> FollowSafe is a hackathon prototype tested on de-identified sample notes. It is not a medical device and is not for use with real patients.

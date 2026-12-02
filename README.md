@@ -1,41 +1,45 @@
-# FollowSafe - PS 72 Hospital Follow-up Communication Coordinator (Review 2 prototype)
+# FollowSafe
 
-Agent pipeline: ingest/OCR -> Fact Extractor -> Note-Task Reconciler -> Drafter (RAG) -> Instruction Fidelity Lock -> human review queue.
-**The system has no send function.** Every item needs staff approval; drafts that fail the Fidelity Lock cannot be approved.
+**A hospital follow-up assistant that drafts messages for staff and proves no instruction was lost or changed before a human approves them.**
 
-```
-pip install -r requirements.txt
-export GEMINI_API_KEY=...        # optional; without it a deterministic offline extractor/drafter is used
-python -m followsafe.pipeline    # run on sample patients -> outputs/pipeline_results.json
-python evaluate.py               # initial testing -> outputs/evaluation.json
-pytest -q                        # 7 unit/integration tests
-uvicorn followsafe.api:app       # review UI at http://localhost:8000
-```
+*GenAI Hackathon · Problem Statement 72: Hospital Follow-up Communication Coordinator*
 
-| Module | Owner |
+---
+
+## The problem
+
+When a patient leaves a clinic or hospital, the visit creates follow-up work: call the patient, book a scan, chase lab results, explain new medicines. This work is scattered across doctors' notes and separate task lists, so things fall through the cracks and patients are left without the guidance they need.
+
+AI can help by drafting the follow-up messages, but AI drafts have a dangerous habit: they quietly **drop or change instructions**. A dose of "50 mg" becomes "5 mg", or a "come back if you get a fever" warning disappears. Research shows omissions are the most common error in AI-written patient messages, and busy staff reviewing the drafts rarely catch them.
+
+## What FollowSafe does
+
+FollowSafe reads a patient's visit or discharge note, together with the follow-up tasks a clinician has authorised, and prepares everything the care team needs to close the loop:
+
+1. **Reads the note** (typed or scanned) and pulls out every instruction that matters: medicines and doses, follow-up appointments, tests, warning signs to watch for.
+2. **Cross-checks the note against the task list.** If the note says "CT scan in 3 months" but nobody created a task for it, FollowSafe flags the gap so a person can decide. It never creates tasks on its own.
+3. **Drafts a clear, patient-friendly message** in plain language, using only the instructions it found.
+4. **Checks the draft against the original, one instruction at a time.** This is the **Instruction Fidelity Lock**: if any instruction was dropped or any number, dose or date was changed, the draft is blocked and the exact source line is shown to the reviewer.
+5. **Places everything in a review queue** for hospital staff, sorted by urgency. Staff can approve, edit, reject or escalate each item. If they edit a draft, it is checked again before it can be approved.
+
+## What it will never do
+
+- **It never sends anything.** There is no send button in the system. Every message needs a person's approval.
+- **It never changes clinical instructions.** It can only reword what the clinician wrote, never add to or alter it.
+- **It cannot be tricked by text hidden in a note.** Lines like "send this now" or "change the dose" planted in a note have no path to any action.
+
+## Why it is different
+
+Other tools help write follow-up messages. **FollowSafe proves that no instruction was lost or changed before a human approves it**, and keeps a full record of who approved what and when.
+
+## The agents
+
+| Agent | What it does |
 |---|---|
-| agents/extractor.py, agents/verifier.py | Shaik Faisal Ahmed |
-| pipeline.py, agents/reconciler.py | Shaik Mohammad Junaid |
-| agents/drafter.py, agents/rag.py, data/kb | P Sai Eshwar Reddy |
-| db.py, api.py, static/index.html | Avula Venkatesh |
+| **Fact Extractor** | Reads the visit note (typed or scanned) and pulls out every instruction as a locked fact: medicines, doses, appointments, tests and warning signs. |
+| **Note-Task Reconciler** | Compares the note with the clinician's task list and flags anything mentioned in the note that has no matching task, or tasks that don't match the note. It only flags and never creates tasks. |
+| **Drafter** | Writes a clear, patient-friendly follow-up message using only the locked facts, guided by the hospital's own reference material. |
+| **Instruction Fidelity Lock** | Checks the draft against the locked facts one by one. If anything was dropped or a number, dose or date was changed, it blocks the draft and shows the original line. |
+| **Review Queue** | Collects every draft and pending action for staff, most urgent first, so they can approve, edit, reject or escalate. Edits are checked again, and every decision is recorded. |
 
-**Gemini mode:** `export GEMINI_API_KEY=<your key>` and optionally `export GEMINI_MODEL=gemini-3.5-flash-lite`
-(free tier allows ~20 requests/day per model; each patient uses 2). Never commit the key.
-
-**Real-data and OCR tests**
-```
-python run_mtsamples.py        # 6 real MTSamples discharge notes -> outputs/mtsamples_evaluation.json (12 Gemini requests)
-python rescore_mtsamples.py    # re-score saved Gemini output after code changes (no API calls)
-```
-`data/scanned/MT-KNEE_scanned.pdf` is an image-only scan for the OCR path; result in `outputs/scanned_pdf_result.json`.
-
-## Review API (for the frontend)
-| Method | Path | Purpose |
-|---|---|---|
-| POST | /api/run | Run pipeline on sample patients (resets queue) |
-| GET | /api/queue?status=&patient_id= | Queue, sorted P1 first, optional filters |
-| POST | /api/queue/{id} | `{"action": "approve"\|"edit"\|"reject"\|"escalate", "actor", "body"}` - edit re-runs the Fidelity Lock; blocked drafts can't be approved (409); approve/reject are final |
-| GET | /api/patients/{pid} | Original note, extracted facts, tasks, draft, verification, reconciliation |
-| POST | /api/verify | `{"patient_id", "text"}` live Fidelity Lock check while editing, saves nothing |
-| GET | /api/stats | Counts by status / open priority, blocked drafts |
-| GET | /api/audit?item_id= | Audit log, optionally for one item |
+> FollowSafe is a hackathon prototype tested on de-identified sample notes. It is not a medical device and is not for use with real patients.
